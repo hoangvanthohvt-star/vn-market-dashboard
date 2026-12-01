@@ -631,10 +631,22 @@ if __name__ == "__main__":
 
     interbank_6m_map = {}
     ib_records = []
-    if len(sys.argv) > 2:
-        with open(sys.argv[2]) as f:
-            ib_records = json.load(f)
-        interbank_6m_map = {item["date"]: item["value"] for item in ib_records}
+    # VNIBOR 6M history: explicit arg if usable, else the stored data/interbank_6m.json
+    # (kept up to date by scripts/update_interbank.py) so the chart never goes blank.
+    _ib_store = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "interbank_6m.json")
+    for _p in ([sys.argv[2]] if len(sys.argv) > 2 else []) + [_ib_store]:
+        try:
+            with open(_p) as f:
+                _recs = json.load(f)
+            if isinstance(_recs, dict):
+                _recs = _recs.get("data", [])
+            if len(_recs) > 500:
+                ib_records = _recs
+                break
+            print(f"WARNING: {_p} has only {len(_recs)} VNIBOR rows; trying fallback", file=sys.stderr)
+        except Exception as e:
+            print(f"WARNING: cannot read {_p}: {e}", file=sys.stderr)
+    interbank_6m_map = {str(item["date"])[:10]: item["value"] for item in ib_records}
 
     rows   = parse_doc(text)
     result = analyze(rows, interbank_6m_map)
